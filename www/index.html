@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Lembra Aí</title>
+<style>
+/* VOICE: friendly, calm household helper that speaks plain Portuguese.
+   IDEA: the list on the fridge door, but it counts the days for you.
+   PICTURE: the live list itself, under a water-blue band with today's headline.
+   COLOUR and TYPE: white ground, cobalt band, tomato for late, sun for today; Baloo 2 + Nunito Sans (bundled).
+   LAYOUT: band with headline and actions; list; alerts panel and help below on phones. */
+@font-face{font-family:"Baloo 2";font-weight:700;font-display:swap;src:url(fonts/baloo-2-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Baloo 2";font-weight:800;font-display:swap;src:url(fonts/baloo-2-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Nunito Sans";font-weight:400;font-display:swap;src:url(fonts/nunito-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Nunito Sans";font-weight:600;font-display:swap;src:url(fonts/nunito-sans-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Nunito Sans";font-weight:700;font-display:swap;src:url(fonts/nunito-sans-latin-700-normal.woff2) format("woff2")}
+:root{--bg:#fff;--ink:#132033;--mute:#566578;--line:#e2e8f0;--card:#fff;--band:#1446a0;--blue:#1d5bd8;--onBlue:#fff;--sblue:#edf3ff;
+--late:#cf381d;--lateBg:#fdeee9;--lateLine:#f0b4a6;--today:#9a6200;--todayBg:#fff5dc;--todayLine:#f3d17c;--sun:#ffb020;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#0b111b;--ink:#e9eef6;--mute:#a2b2c6;--line:#1f2c40;--card:#111a28;--band:#0e2a60;--blue:#7aa5ff;--onBlue:#0b111b;--sblue:#15233f;
+--late:#ff7d63;--lateBg:#2d1610;--lateLine:#6b2c1f;--today:#ffc54f;--todayBg:#2c230d;--todayLine:#6b5315}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--band)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3{font-family:"Baloo 2","Nunito Sans",system-ui,sans-serif;margin:0;line-height:1.05}
+button{font-family:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding-inline:max(4vw,16px)}
+.top{background:var(--band);color:#fff;padding-top:calc(var(--st) + clamp(18px,4vw,40px));padding-bottom:clamp(24px,4vw,44px)}
+.brand{display:flex;align-items:center;gap:10px;font:800 19px/1 "Baloo 2",sans-serif}
+.brand svg{width:30px;height:30px}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800;margin-top:16px;text-wrap:balance;max-width:22ch}
+.sub{margin:8px 0 0;font-size:17px;opacity:.9;max-width:60ch}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.btn{font:700 16px/1 "Nunito Sans",sans-serif;min-height:46px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.top .solid{background:var(--sun);border-color:var(--sun);color:#1b1300}
+.top .ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;padding-block:24px calc(72px + var(--sb))}
+@media(min-width:960px){.grid{grid-template-columns:minmax(0,1fr) 320px}}
+.sec+.sec{margin-top:26px}
+.sec h2{font-size:22px;font-weight:800;margin:4px 0 12px}
+.sec .hint{margin:-6px 0 12px;color:var(--mute);font-size:15px}
+.card{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:14px;align-items:start;padding:16px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);margin-bottom:10px}
+.card.s-late{border-color:var(--lateLine);background:var(--lateBg)}
+.card.s-today{border-color:var(--todayLine);background:var(--todayBg)}
+.ico{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--sblue);color:var(--blue)}
+.s-late .ico{background:var(--late);color:#fff}.s-today .ico{background:var(--sun);color:#1b1300}
+.ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card h3{font-size:21px;font-weight:700;overflow-wrap:anywhere;margin-top:2px}
+.meta{margin:4px 0 0;color:var(--mute);font-size:14px}
+.nota{margin:6px 0 0;font-size:14px;overflow-wrap:anywhere}
+.bar{height:6px;border-radius:6px;background:var(--line);margin-top:10px;overflow:hidden;max-width:420px}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:inherit}
+.s-late .bar i{background:var(--late)}.s-today .bar i{background:var(--sun)}
+.right{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.pill{font-weight:700;font-size:15px;white-space:nowrap;color:var(--mute)}
+.s-late .pill{color:var(--late)}.s-today .pill{color:var(--today)}.s-soon .pill{color:var(--blue)}
+.done{background:var(--blue);border-color:var(--blue);color:var(--onBlue);min-width:124px}
+.s-late .done{background:var(--late);border-color:var(--late);color:#fff}
+.s-today .done{background:var(--sun);border-color:var(--sun);color:#1b1300}
+.links{display:flex;gap:2px}
+.link{background:none;border:0;color:var(--mute);font:600 14px "Nunito Sans",sans-serif;min-height:44px;padding:0 8px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.ask{margin-top:10px}.ask p{margin:0 0 8px;font-weight:700;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 15px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 15px "Nunito Sans",sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--onBlue)}
+.ritmo{margin:10px 0 0;font-size:14px;background:var(--sblue);padding:6px 6px 6px 12px;border-radius:10px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.ritmo .link{color:var(--blue);min-height:36px}
+.empty{border:2px dashed var(--line);border-radius:18px;padding:clamp(20px,4vw,32px)}
+.empty h2{font-size:26px;margin-bottom:8px}.empty p{margin:0 0 16px;color:var(--mute)}
+.panel{border:1.5px solid var(--line);border-radius:16px;padding:18px;background:var(--card)}
+.panel+.panel{margin-top:16px}
+.panel h2{font-size:21px;margin-bottom:10px}
+.panel p{margin:0 0 12px;font-size:15px}
+.row2{display:flex;flex-wrap:wrap;gap:10px}
+.blue{background:var(--blue)!important;border-color:var(--blue)!important;color:var(--onBlue)!important}
+.how{margin:0;padding-left:20px;font-size:15px}.how li+li{margin-top:6px}
+.field{display:grid;gap:6px;font-weight:700;font-size:14px}
+.field small{font-weight:400;color:var(--mute)}
+input,textarea{font:16px "Nunito Sans",sans-serif;min-height:46px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+textarea{padding:10px 12px;min-height:120px}
+.note{font-size:14px;color:var(--mute);margin:0 0 14px}
+.note:empty{display:none}
+.sheet{position:fixed;inset:0;background:rgba(5,12,25,.55);display:grid;place-items:end center;z-index:10}
+.sheet[hidden]{display:none}
+.sheet form,.sheet .box{width:min(560px,100%);max-height:calc(100vh - var(--st) - 12px);overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:22px max(4vw,18px) calc(26px + var(--sb));display:grid;gap:16px}
+.sheet h2{font-size:26px}
+@media(min-width:700px){.sheet{place-items:center}.sheet form,.sheet .box{border-radius:20px}}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row input{width:92px}
+.formBtns{display:flex;flex-wrap:wrap;gap:10px}
+.danger{color:var(--late);margin-left:auto}
+.toast{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 18px;border-radius:14px;display:flex;gap:10px;align-items:center;z-index:20;width:max-content;max-width:calc(100% - 32px);box-shadow:0 10px 30px rgba(0,0,0,.25);font-weight:600}
+.toast[hidden]{display:none}
+.toast button{background:none;border:0;color:var(--sun);font:700 15px "Nunito Sans",sans-serif;min-height:40px;padding:0 10px;cursor:pointer}
+.tog{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600;font-size:15px;cursor:pointer}
+.tog input{width:22px;height:22px;min-height:0;padding:0;accent-color:var(--blue);flex:none}
+#slots{display:grid;gap:8px}
+.slot{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px;align-items:center}
+.slot input[type=time]{text-align:center}
+.cfgsec{display:grid;gap:10px;border-top:1.5px solid var(--line);padding-top:16px}
+.cfgsec h3{font-size:19px}
+.cfgsec p{margin:0;color:var(--mute);font-size:14px}
+.prev{margin:0;background:var(--sblue);border-radius:12px;padding:12px 14px;font-weight:700}
+@media(max-width:600px){
+ .card{grid-template-columns:40px minmax(0,1fr);gap:12px}.ico{width:40px;height:40px;border-radius:12px}
+ .right{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
+ .right .done{flex:1 1 140px}.right .pill{flex:1 0 100%}
+}
+@media(prefers-reduced-motion:no-preference){.sheet form,.sheet .box{animation:up .22s ease-out}@keyframes up{from{transform:translateY(28px);opacity:0}}}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="wrap">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fff" d="M16 5.5a1.6 1.6 0 0 1 1.6 1.6v.6a7 7 0 0 1 5.4 6.8v5l2.2 2.4H6.8L9 19.5v-5a7 7 0 0 1 5.4-6.8v-.6A1.6 1.6 0 0 1 16 5.5zM13.2 23.6h5.6a2.8 2.8 0 0 1-5.6 0z"/><circle cx="24.5" cy="8" r="4" fill="#ffb020"/></svg>Lembra Aí</div>
+  <h1 id="headline">Abrindo seus lembretes…</h1>
+  <p class="sub" id="sub"></p>
+  <div class="actions">
+   <button class="btn solid" id="btnAdd">+ Novo lembrete</button>
+   <button class="btn ghost" id="btnShare">Enviar lista de compras</button>
+   <button class="btn ghost" id="btnCfg">Configurações</button>
+  </div>
+ </div>
+</header>
+<main class="wrap grid">
+ <div><div id="lista" aria-live="polite"></div></div>
+ <aside>
+  <section class="panel"><h2>Avisos no celular</h2><div id="avisos"><p>Verificando…</p></div></section>
+  <section class="panel">
+   <h2>Como funciona</h2>
+   <ol class="how">
+    <li>Cada coisa tem um ritmo: água a cada 7 dias, gás a cada 45, e assim por diante.</li>
+    <li>Quando resolver, toque em <b>Pedi</b>, <b>Comprei</b> ou <b>Paguei</b>. O próximo aviso conta a partir daí.</li>
+    <li>Nos horários que você escolher em <b>Configurações</b>, o celular avisa o que vence, mesmo sem internet.</li>
+    <li>Depois de alguns registros, o app percebe o seu ritmo real e sugere ajustar.</li>
+   </ol>
+  </section>
+ </aside>
+</main>
+
+<div class="sheet" id="sheet" hidden>
+ <form id="form" novalidate>
+  <h2 id="formTitle">Novo lembrete</h2>
+  <div id="presetsWrap"><p class="note" style="margin-bottom:8px">Atalhos</p><div class="chips" id="presets"></div></div>
+  <label class="field">O quê? <input id="fNome" maxlength="60" placeholder="Ex.: Água (galão)" autocomplete="off"></label>
+  <div class="field">Tipo <div class="chips" id="fTipo">
+   <button type="button" class="chip" data-t="comprar">Comprar</button><button type="button" class="chip" data-t="pedir">Pedir</button><button type="button" class="chip" data-t="pagar">Pagar</button><button type="button" class="chip" data-t="fazer">Fazer</button>
+  </div></div>
+  <div class="field"><span id="lCada">A cada quantos dias?</span><div class="row" id="cadaRow"><input id="fCada" type="number" min="1" max="365" inputmode="numeric" aria-labelledby="lCada"><button type="button" class="chip" data-d="7">1 semana</button><button type="button" class="chip" data-d="15">15 dias</button><button type="button" class="chip" data-d="30">1 mês</button></div></div>
+  <label class="field">Última vez <small>Deixe vazio se não lembrar</small><input id="fUltima" type="date"></label>
+  <label class="field">Observação <small>Opcional: telefone do fornecedor, marca, quantidade</small><input id="fNota" maxlength="120" placeholder="Ex.: Disk água, pedir 2 galões" autocomplete="off"></label>
+  <div class="formBtns"><button type="submit" class="btn blue">Salvar</button><button type="button" class="btn" id="fCancel">Cancelar</button><button type="button" class="btn danger" id="fDel">Apagar</button></div>
+ </form>
+</div>
+
+<div class="sheet" id="cfgSheet" hidden>
+ <form id="cfgForm" novalidate>
+  <h2>Configurações</h2>
+  <p class="prev" id="cfgPrev"></p>
+  <section class="cfgsec"><h3>Horários dos avisos</h3><p>Ligue até 4 horários por dia. Cada um pode ter o minuto que você quiser.</p><div id="slots"></div></section>
+  <section class="cfgsec"><h3>Dias da semana</h3><div class="chips" id="dias"></div></section>
+  <section class="cfgsec"><h3>O que entra no aviso</h3><label class="tog"><input type="checkbox" id="cAmanha">Incluir também o que vence amanhã, para já pôr na lista</label></section>
+  <section class="cfgsec"><h3>Backup</h3><p>Seus lembretes ficam guardados só neste celular. Exporte uma cópia antes de trocar de aparelho.</p>
+   <div class="row2"><button type="button" class="btn" id="bkExp">Exportar backup</button><button type="button" class="btn" id="bkImpOpen">Importar backup</button></div>
+   <div id="bkImp" hidden style="display:grid;gap:10px"><textarea id="bkTxt" placeholder="Cole aqui o texto do backup"></textarea><button type="button" class="btn danger" id="bkRest" style="margin-left:0">Substituir meus lembretes</button></div>
+  </section>
+  <p class="note" id="cfgStatus" role="status"></p>
+  <div class="formBtns"><button type="submit" class="btn blue">Salvar</button><button type="button" class="btn" id="cfgCancel">Cancelar</button></div>
+ </form>
+</div>
+
+<div class="sheet" id="copySheet" hidden>
+ <div class="box"><h2>Sua lista</h2><p class="note" style="margin:0">Selecione e copie o texto abaixo.</p><textarea id="copyText" readonly></textarea><div class="formBtns"><button type="button" class="btn blue" id="copyClose">Fechar</button></div></div>
+</div>
+<div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Desfazer</button></div>
+<script src="app.js"></script>
+</body>
+</html>

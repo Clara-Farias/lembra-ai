@@ -1,0 +1,23 @@
+{
+  "name": "lembra-ai",
+  "version": "1.0.0",
+  "description": "Lembra Aí: lembretes do dia a dia com avisos no celular",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/preferences": "^9.0.2",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0",
+    "@fontsource/baloo-2": "^5.3.0",
+    "@fontsource/nunito-sans": "^5.3.0",
+    "esbuild": "^0.28.2"
+  },
+  "private": true
+}

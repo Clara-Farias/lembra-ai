@@ -1,0 +1,15 @@
+{
+  "appId": "br.app.lembraai",
+  "appName": "Lembra Aí",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_bell",
+      "iconColor": "#1446A0"
+    },
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
