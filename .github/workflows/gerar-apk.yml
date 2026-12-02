@@ -1,0 +1,62 @@
+name: Gerar o app (APK)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pegar os arquivos
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Montar a tela do app
+        run: npm run build
+
+      - name: Criar o projeto Android
+        run: |
+          npx cap add android
+          node scripts/personalizar.mjs
+          npx cap sync android
+
+      - name: Gerar o APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Dar nome ao arquivo
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk LembraAi.apk
+
+      - name: Publicar para baixar (aba Releases)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: Lembra Aí 1.${{ github.run_number }}
+          body: Abra esta página no celular, toque em LembraAi.apk para baixar e depois toque no arquivo baixado para instalar.
+          files: LembraAi.apk
+
+      - name: Guardar uma cópia
+        uses: actions/upload-artifact@v4
+        with:
+          name: LembraAi-apk
+          path: LembraAi.apk
