@@ -3,6 +3,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { Preferences } from '@capacitor/preferences';
 import { App } from '@capacitor/app';
 import { Share } from '@capacitor/share';
+import { lerLista, lerItensLinha, escreverLista, secoes, chaveSec } from './lista-texto.js';
 
 const NATIVE = Capacitor.isNativePlatform() || (typeof window !== 'undefined' && window.__lembraTeste === true);
 const $ = s => document.querySelector(s);
@@ -25,6 +26,8 @@ const hm = s => { const [h, m] = s.split(':').map(Number); return m ? `${h}h${pa
 const okH = s => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 const okCor = s => typeof s === 'string' && /^#[0-9a-fA-F]{6}$/.test(s);
 const tint = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+const nItens = n => n === 1 ? '1 item' : `${n} itens`;
+const nSecoes = n => n === 1 ? '1 seção' : `${n} seções`;
 
 /* ---------- ícones ---------- */
 const IC = {
@@ -45,6 +48,7 @@ const IC = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   alerta: '<path d="M12 7v6M12 17h.01"/>',
   seta: '<path d="M9 6l6 6-6 6"/>',
+  voltar: '<path d="M15 6l-6 6 6 6"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
   enviar: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'
 };
@@ -105,13 +109,28 @@ function adivinharCat(it) {
 let items = new Map(), cats = normCats(null), cfg = normCfg(null), ready = false;
 let tab = 'hoje', filtro = 'todas', periodo = 'semana', marcados = new Set(), msgLista = '', msgAjustes = '';
 let perm = { notif: '?', exato: '?' }, proximo = null, versao = '';
+let listas = [], vista = null, addSec = null, ocultarOk = false; // checklists de compras (aba Listas)
 async function getJSON(key, def) { try { const { value } = await Preferences.get({ key }); return value == null ? def : JSON.parse(value); } catch (e) { return def; } }
 async function setJSON(key, v) { try { await Preferences.set({ key, value: JSON.stringify(v) }); } catch (e) { toast('Não consegui salvar no aparelho.'); } }
 const salvarItens = () => setJSON('itens', Object.fromEntries(items));
 const salvarCats = () => setJSON('cats', cats);
 const salvarCfg = () => setJSON('cfg', cfg);
+const salvarListas = () => setJSON('listas', listas);
+function normListas(a) {
+  const catOk = id => cats.some(c => c.id === id) ? id : 'outros';
+  return (Array.isArray(a) ? a : []).filter(l => l && typeof l.nome === 'string' && Array.isArray(l.itens)).map(l => ({
+    id: typeof l.id === 'string' ? l.id : newId('l'), nome: l.nome.slice(0, 40) || 'Lista', cat: catOk(l.cat),
+    criado: +l.criado || Date.now(), mexido: +l.mexido || +l.criado || Date.now(),
+    itens: l.itens.filter(i => i && typeof i.nome === 'string' && i.nome).map(i => ({
+      id: typeof i.id === 'string' ? i.id : newId('x'), nome: i.nome.slice(0, 80), qtd: typeof i.qtd === 'string' ? i.qtd.slice(0, 20) : '',
+      sec: typeof i.sec === 'string' ? i.sec.slice(0, 40) : '', ok: !!i.ok
+    }))
+  }));
+}
+const listaAtual = () => listas.find(l => l.id === vista) || null;
 async function carregar() {
   cats = normCats(await getJSON('cats', null));
+  listas = normListas(await getJSON('listas', null));
   const raw = await getJSON('itens', null);
   let mudou = false;
   if (raw && typeof raw === 'object') {
@@ -163,24 +182,29 @@ const porUrgencia = (a, b) => a.i.left - b.i.left || String(a.it.nome).localeCom
 
 /* ---------- aviso rápido ---------- */
 let tt = null, undoFn = null;
+const ajustarToast = () => { $('#toast').style.bottom = document.querySelector('#app .actionbar') ? 'calc(170px + env(safe-area-inset-bottom, 0px))' : ''; };
 function toast(msg, undo) {
-  $('#toastMsg').textContent = msg; undoFn = undo || null; $('#toast').style.bottom = tab === 'lista' ? 'calc(170px + env(safe-area-inset-bottom, 0px))' : ''; $('#toastUndo').hidden = !undo; $('#toast').hidden = false;
+  $('#toastMsg').textContent = msg; undoFn = undo || null; ajustarToast(); $('#toastUndo').hidden = !undo; $('#toast').hidden = false;
   clearTimeout(tt); tt = setTimeout(() => { $('#toast').hidden = true; undoFn = null; }, undo ? 7000 : Math.max(3500, msg.length * 70));
 }
 $('#toastUndo').addEventListener('click', () => { const f = undoFn; undoFn = null; $('#toast').hidden = true; if (f) f(); });
 
 /* ---------- telas ---------- */
-const TABS = [['hoje', 'Hoje'], ['cats', 'Categorias'], ['lista', 'Lista'], ['ajustes', 'Ajustes']];
+const TABS = [['hoje', 'Hoje'], ['cats', 'Categorias'], ['lista', 'Listas'], ['ajustes', 'Ajustes']];
 const TAB_IC = { hoje: 'hoje', cats: 'todas', lista: 'lista', ajustes: 'ajustes' };
 function irPara(t) { tab = t; render(); window.scrollTo(0, 0); }
 function render() {
   $('#tabs').innerHTML = TABS.map(([id, nome]) => `<button data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>${svg(TAB_IC[id], 24)}${nome}</button>`).join('');
   $('#fab').hidden = !(ready && (tab === 'hoje' || tab === 'cats'));
-  $('#toast').style.bottom = tab === 'lista' ? 'calc(170px + env(safe-area-inset-bottom, 0px))' : '';
-  const v = { hoje: telaHoje, cats: telaCats, lista: telaLista, ajustes: telaAjustes }[tab];
+  const v = { hoje: telaHoje, cats: telaCats, lista: telaListas, ajustes: telaAjustes }[tab];
   $('#app').innerHTML = ready ? v() : '<header class="band big"><h1 class="title">Abrindo…</h1></header>';
+  ajustarToast();
 }
-$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) irPara(b.dataset.tab); });
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  if (b.dataset.tab === 'lista' && tab === 'lista') { vista = null; addSec = null; } // tocar de novo em Listas volta para o começo
+  irPara(b.dataset.tab);
+});
 $('#fab').addEventListener('click', () => abrirItem(null, tab === 'cats' ? null : (filtro !== 'todas' ? { cat: filtro } : null)));
 
 function telaHoje() {
@@ -204,6 +228,8 @@ function telaHoje() {
   }).join('');
   if (!items.size) corpo = `<div class="empty"><h2>Comece pelo que mais escapa</h2><p>Toque num atalho para criar o lembrete, ou no botão + para qualquer outra coisa.</p><div class="chips2">${PRESETS.map((p, k) => `<button class="mini" data-act="preset" data-p="${k}">${esc(p[0])}</button>`).join('')}</div></div>`;
   else if (!vis.length) corpo = `<div class="empty"><h2>Nada aqui ainda</h2><p>Nenhum lembrete em ${esc(catDe(filtro).nome)}. Toque no + para criar.</p></div>`;
+  const lsCat = filtro === 'todas' ? [] : listas.filter(l => l.cat === filtro).sort((a, b) => b.mexido - a.mexido);
+  if (lsCat.length) corpo = `<section class="sec"><h2>Listas de compras <small>${lsCat.length}</small></h2><div class="stack">${lsCat.map(cardLista).join('')}</div></section>` + corpo;
   const data = cap(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }));
   return `<header class="band big"><div class="brandrow"><div class="brand"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path fill="#fff" d="M16 5.5a1.6 1.6 0 0 1 1.6 1.6v.6a7 7 0 0 1 5.4 6.8v5l2.2 2.4H6.8L9 19.5v-5a7 7 0 0 1 5.4-6.8v-.6A1.6 1.6 0 0 1 16 5.5zM13.2 23.6h5.6a2.8 2.8 0 0 1-5.6 0z"/><circle cx="24.5" cy="8" r="4" fill="#ffb020"/></svg>Lembra Aí</div><button class="iconbtn" data-act="share" aria-label="Enviar lista de compras">${svg('enviar', 22)}</button></div>
   <p class="date">${esc(data)}</p><h1 class="title">${esc(titulo)}</h1>${items.size ? `<div class="pills">${pills}</div>` : ''}</header>
@@ -251,11 +277,57 @@ function telaLista() {
     }).join('')}</section>`;
   }).join('<div style="height:12px"></div>') : `<div class="empty"><h2>Lista vazia</h2><p>${periodo === 'hoje' ? 'Nada vencendo até hoje.' : 'Nada pra comprar nos próximos 7 dias.'}</p></div>`;
   const n = marcados.size;
-  return `<header class="band"><h1 class="title">Lista de compras</h1><p class="bandsub">Separada por categoria. Marque o que já foi pro carrinho.</p>
+  return `<header class="band"><div class="brandrow"><button class="back" data-act="lvoltar">${svg('voltar', 22, 2.4)}Listas</button></div><h1 class="title">Do que está acabando</h1><p class="bandsub">Seus lembretes de comprar e pedir, por categoria. Marque o que já foi pro carrinho.</p>
   <div class="seg" role="group" aria-label="Período"><button data-act="periodo" data-v="hoje" aria-pressed="${periodo === 'hoje'}">Até hoje</button><button data-act="periodo" data-v="semana" aria-pressed="${periodo === 'semana'}">Próximos 7 dias</button></div></header>
   <main class="wrap" style="padding-top:14px;padding-bottom:calc(180px + var(--sb))">${msgLista ? `<p class="msg" role="status">${esc(msgLista)}</p>` : ''}${corpo}</main>
   <div class="actionbar"><button class="primary" style="flex:1" data-act="share">${svg('enviar', 20, 2.2)}Enviar lista</button><button class="secondary${n ? ' ok' : ''}" data-act="comprei">${n ? `Comprei (${n})` : 'Comprei'}</button></div>`;
 }
+/* ---------- listas de compras (checklists) ---------- */
+function telaListas() {
+  if (vista === 'auto') return telaLista();
+  const l = listaAtual();
+  if (!l) { vista = null; addSec = null; return telaListasInicio(); }
+  return telaListaDet(l);
+}
+function cardLista(l) {
+  const c = catDe(l.cat), tot = l.itens.length, f = l.itens.filter(i => i.ok).length, pct = tot ? Math.round(f / tot * 100) : 0;
+  const ns = secoes(l.itens).filter(g => g.nome).length;
+  const st = !tot ? 'vazia' : f === tot ? 'tudo no carrinho' : f ? `faltam ${tot - f} de ${tot}` : nItens(tot) + (ns ? ' em ' + nSecoes(ns) : '');
+  return `<button class="lcard" style="${cvars(c)}" data-act="lver" data-v="${esc(l.id)}"><span class="cico">${svg(c.ico)}</span><span><span class="cname">${esc(l.nome)}</span><span class="cmeta">${esc(c.nome)} · ${esc(st)}</span>${tot ? `<span class="lbar"><i style="width:${pct}%"></i></span>` : ''}</span>${svg('seta', 20, 2.2)}</button>`;
+}
+function telaListasInicio() {
+  const auto = itensLista(), ord = [...listas].sort((a, b) => b.mexido - a.mexido);
+  const quando = periodo === 'hoje' ? 'até hoje' : 'nos próximos 7 dias';
+  const minhas = ord.length ? `<div class="stack">${ord.map(cardLista).join('')}</div>`
+    : `<div class="empty" style="padding:20px 12px 6px"><h2>Nenhuma lista ainda</h2><p>Cole a lista do WhatsApp ou das notas: eu separo as seções, os itens e as quantidades. Ou crie uma vazia e vá adicionando.</p></div>`;
+  const autoCard = `<button class="lcard" style="--c:#1446a0;--cb:${tint('#1446a0', .12)}" data-act="lver" data-v="auto"><span class="cico">${svg('hoje')}</span><span><span class="cname">Do que está acabando</span><span class="cmeta">${auto.length ? `${nItens(auto.length)} vencendo ${quando}` : `Nada vencendo ${quando}`}</span></span>${svg('seta', 20, 2.2)}</button>`;
+  return `<header class="band"><h1 class="title">Listas</h1><p class="bandsub">Checklists pra levar ao mercado. Cole a lista do WhatsApp que eu organizo por seção.</p></header>
+  <main class="wrap" style="padding-top:16px"><section class="sec"><h2>Minhas listas${ord.length ? ` <small>${ord.length}</small>` : ''}</h2>${minhas}<button class="newlist" data-act="lnova">${svg('mais', 22, 2.4)}Nova lista</button></section>
+  <section class="sec"><h2>Dos seus lembretes</h2><p class="hint">Junta, por categoria, o que está pra acabar.</p>${autoCard}</section></main>`;
+}
+function telaListaDet(l) {
+  const c = catDe(l.cat), tot = l.itens.length, feitos = l.itens.filter(i => i.ok).length, falta = tot - feitos;
+  const pct = tot ? Math.round(feitos / tot * 100) : 0;
+  const sub = !tot ? 'Lista vazia' : !falta ? 'Tudo no carrinho!' : feitos ? `Faltam ${falta} de ${tot}` : nItens(tot);
+  const grupos = secoes(l.itens);
+  const add = g => addSec === chaveSec(g.nome)
+    ? `<form class="addrow" data-sec="${esc(g.nome)}"><input class="input" id="addIn" placeholder="Ex.: 2 kg de arroz" autocomplete="off" enterkeyhint="done" aria-label="Novo item${g.nome ? ' em ' + esc(g.nome) : ''}"><button type="submit" class="small">OK</button></form>`
+    : `<button class="addl" data-act="laddsec" data-v="${esc(g.nome)}">${svg('mais', 18, 2.4)}Adicionar${g.nome ? ' em ' + esc(g.nome) : ' item'}</button>`;
+  const corpo = !tot
+    ? `<div class="empty"><h2>Lista vazia</h2><p>Cole a lista do WhatsApp ou escreva um item por linha.</p><button class="primary" data-act="ledit" style="margin:16px auto 0">${svg('lapis', 20, 2.2)}Escrever itens</button></div>`
+    : grupos.map(g => {
+      const vis = ocultarOk ? g.itens.filter(i => !i.ok) : g.itens, f = g.itens.filter(i => i.ok).length;
+      const rows = vis.map(i => `<button class="lrow" data-act="lmarca" data-v="${esc(i.id)}" aria-pressed="${i.ok}"><span class="box">${i.ok ? svg('check', 16, 3) : ''}</span><span class="ln">${esc(i.nome)}</span>${i.qtd ? `<span class="q">${esc(i.qtd)}</span>` : '<span></span>'}</button>`).join('');
+      const pronto = ocultarOk && !vis.length ? `<p class="lok">${svg('check', 16, 3)}Tudo pego aqui</p>` : '';
+      return `<section class="lgroup${f === g.itens.length ? ' feito' : ''}" style="${cvars(c)}">${g.nome ? `<h2><i></i>${esc(g.nome)}<small>${f}/${g.itens.length}</small></h2>` : ''}${rows}${pronto}${add(g)}</section>`;
+    }).join('<div style="height:12px"></div>');
+  const ocultar = feitos ? `<button class="link" data-act="locultar" style="margin:0 0 8px">${ocultarOk ? 'Mostrar' : 'Esconder'} o que já peguei (${feitos})</button>` : '';
+  return `<header class="band"><div class="brandrow"><button class="back" data-act="lvoltar">${svg('voltar', 22, 2.4)}Listas</button><button class="iconbtn" data-act="ledit" aria-label="Editar lista">${svg('lapis', 22)}</button></div>
+  <p class="date">${esc(c.nome)}</p><h1 class="title">${esc(l.nome)}</h1><p class="bandsub"><b>${esc(sub)}</b></p>${tot ? `<div class="prog" role="progressbar" aria-label="Itens pegos" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>` : ''}</header>
+  <main class="wrap" style="padding-top:14px;${tot ? 'padding-bottom:calc(180px + var(--sb))' : ''}">${ocultar}${corpo}</main>
+  ${tot ? `<div class="actionbar"><button class="primary" style="flex:1" data-act="lshare">${svg('enviar', 20, 2.2)}Enviar lista</button><button class="secondary" data-act="lrecomecar" ${feitos ? '' : 'disabled'}>Desmarcar tudo</button></div>` : ''}`;
+}
+
 function telaAjustes() {
   const q = quando(cfg);
   const slots = cfg.horarios.map((s, k) => `<div class="srow"><button class="switch" role="switch" aria-checked="${s.on}" aria-label="Aviso ${k + 1}" data-act="slot" data-v="${k}"></button><span class="grow"><b>Aviso ${k + 1}</b></span><input class="time" type="time" value="${s.h}" data-hora="${k}" aria-label="Horário do aviso ${k + 1}" ${s.on ? '' : 'disabled'}></div>`).join('');
@@ -330,9 +402,42 @@ $('#app').addEventListener('click', async e => {
         msgAjustes = perm.exato === 'granted' ? 'Aviso de teste enviado. Deve chegar em 5 segundos.' : 'Aviso de teste enviado. Deve chegar em alguns segundos.'; render();
       } catch (err) { toast('Não consegui criar o aviso de teste. Confira as permissões.'); }
       break;
-    case 'bkexp': compartilhar(JSON.stringify({ app: 'lembra-ai', v: 2, em: new Date().toISOString(), itens: Object.fromEntries(items), cats, cfg }), 'Backup do Lembra Aí'); break;
+    case 'bkexp': compartilhar(JSON.stringify({ app: 'lembra-ai', v: 3, em: new Date().toISOString(), itens: Object.fromEntries(items), cats, cfg, listas }), 'Backup do Lembra Aí'); break;
     case 'bkimp': abrirImport(); break;
+    /* listas de compras */
+    case 'lver': vista = v; addSec = null; irPara('lista'); break;
+    case 'lvoltar': vista = null; addSec = null; irPara('lista'); break;
+    case 'lnova': abrirLista(null); break;
+    case 'ledit': if (listaAtual()) abrirLista(vista); break;
+    case 'locultar': ocultarOk = !ocultarOk; render(); break;
+    case 'lmarca': {
+      const l = listaAtual(), i = l && l.itens.find(x => x.id === v); if (!i) break;
+      i.ok = !i.ok; l.mexido = Date.now(); salvarListas(); render();
+      if (i.ok && l.itens.every(x => x.ok)) toast('Tudo no carrinho! Boas compras.');
+      break;
+    }
+    case 'laddsec': addSec = chaveSec(v); render(); $('#addIn')?.focus(); break;
+    case 'lrecomecar': {
+      const l = listaAtual(); if (!l) break;
+      const antes = new Map(l.itens.map(i => [i.id, i.ok]));
+      l.itens.forEach(i => { i.ok = false; }); ocultarOk = false; salvarListas(); render();
+      toast('Tudo desmarcado. Pronta pra próxima compra.', () => { l.itens.forEach(i => { if (antes.has(i.id)) i.ok = antes.get(i.id); }); salvarListas(); render(); });
+      break;
+    }
+    case 'lshare': { const l = listaAtual(); if (l) compartilhar(escreverLista(l, { titulo: true, negrito: true }), l.nome); break; }
   }
+});
+$('#app').addEventListener('submit', e => {
+  const f = e.target.closest('.addrow'); if (!f) return;
+  e.preventDefault();
+  const l = listaAtual(), inp = f.querySelector('input'), txt = inp.value.trim(); if (!l) return;
+  if (!txt) { addSec = null; render(); return; }
+  const sec = f.dataset.sec || '', k = chaveSec(sec);
+  const novos = lerItensLinha(txt).map(i => ({ id: newId('x'), nome: i.nome.slice(0, 80), qtd: i.qtd.slice(0, 20), sec, ok: false }));
+  if (!novos.length) return;
+  let pos = -1; l.itens.forEach((i, n) => { if (chaveSec(i.sec) === k) pos = n; });
+  l.itens.splice(pos < 0 ? l.itens.length : pos + 1, 0, ...novos); l.mexido = Date.now();
+  salvarListas(); render(); $('#addIn')?.focus();
 });
 $('#app').addEventListener('change', e => {
   const k = e.target.dataset?.hora; if (k == null) return;
@@ -377,8 +482,11 @@ txtSheet.addEventListener('click', async e => {
   if (!impArm) { impArm = true; e.target.closest('[data-x]').textContent = 'Toque de novo: isso apaga a lista atual'; return; }
   cats = normCats(d.cats || null);
   items = new Map(Object.entries(d.itens).filter(([, v]) => v && typeof v === 'object' && typeof v.nome === 'string').map(([k, v]) => [k, cats.some(c => c.id === v.cat) ? v : { ...v, cat: adivinharCat(v) }]));
-  cfg = normCfg(d.cfg); await salvarCats(); await salvarCfg(); txtSheet.hidden = true; depois();
-  toast(`Backup restaurado: ${plural(items.size, 'lembrete')}.`);
+  cfg = normCfg(d.cfg); await salvarCats(); await salvarCfg();
+  if (Array.isArray(d.listas)) { listas = normListas(d.listas); vista = null; addSec = null; }
+  else listas = listas.map(l => cats.some(c => c.id === l.cat) ? l : { ...l, cat: 'outros' });
+  await salvarListas(); txtSheet.hidden = true; depois();
+  toast(`Backup restaurado: ${plural(items.size, 'lembrete')}${Array.isArray(d.listas) && d.listas.length ? ' e ' + (listas.length === 1 ? '1 lista' : listas.length + ' listas') : ''}.`);
 });
 
 /* ---------- folha de lembrete ---------- */
@@ -478,6 +586,77 @@ function desenharCat() {
   <div class="btns"><button type="submit" class="primary">${ed ? 'Salvar' : 'Criar categoria'}</button>${ed && r.id !== 'outros' ? `<button type="button" class="secondary danger" data-g="apagar">${catDel ? 'Toque de novo' : 'Apagar'}</button>` : ''}</div>
   ${ed && r.id !== 'outros' && n ? `<p class="fine" style="margin:0">Se apagar, ${n === 1 ? 'o lembrete dela vai' : `os ${n} lembretes dela vão`} para Outros.</p>` : ''}`;
 }
+
+/* ---------- folha de lista de compras (criar, colar, editar) ---------- */
+const listSheet = $('#listSheet');
+const EXEMPLO = 'Lista do mercado\n\nCarnes\n- 1kg de filé\n- frango\n\nLegumes e verduras\n- Tomate 2\n- alface';
+let rl = null, lDel = false;
+function abrirLista(id) {
+  const l = id ? listas.find(x => x.id === id) : null; lDel = false;
+  const catPadrao = filtro !== 'todas' && cats.some(c => c.id === filtro) ? filtro : cats.some(c => c.id === 'mercado') ? 'mercado' : cats[0].id;
+  rl = l ? { id, nome: l.nome, auto: false, cat: l.cat, texto: escreverLista(l) } : { id: null, nome: '', auto: true, cat: catPadrao, texto: '' };
+  desenharLista(); listSheet.hidden = false;
+  if (!l) setTimeout(() => $('#lTexto')?.focus(), 80);
+}
+const fecharLista = () => { listSheet.hidden = true; rl = null; };
+function previa() {
+  if (!rl.texto.trim()) return '<p class="pv0">Cole a lista aqui em cima. Linhas sem traço viram seções (Carnes, Temperos…) e cada linha com traço vira um item.</p>';
+  const p = lerLista(rl.texto);
+  if (!p.itens.length) return '<p class="pv0">Ainda não achei nenhum item. Escreva um por linha.</p>';
+  const gs = secoes(p.itens), ns = gs.filter(g => g.nome).length;
+  return `<b>Entendi ${nItens(p.itens.length)}${ns ? ' em ' + nSecoes(ns) : ''}:</b>` + gs.map(g => `<p>${g.nome ? `<span class="pvs">${esc(g.nome)}</span>` : ''}${g.itens.map(i => `<span class="pvi">${i.ok ? '✓ ' : ''}${esc(i.nome)}${i.qtd ? ` <em>${esc(i.qtd)}</em>` : ''}</span>`).join('')}</p>`).join('');
+}
+function desenharLista() {
+  const r = rl, ed = !!r.id;
+  const catBtns = cats.map(c => `<button type="button" class="pickc" style="${cvars(c)}" data-l="cat" data-v="${esc(c.id)}" aria-pressed="${r.cat === c.id}"><span class="ci">${svg(c.ico, 15, 2.2)}</span>${esc(c.nome)}</button>`).join('');
+  $('#listPanel').innerHTML = `<span class="grab"></span>
+  <div class="phead"><h2>${ed ? 'Editar lista' : 'Nova lista'}</h2><button type="button" class="link" data-l="fechar">Cancelar</button></div>
+  <label class="field">Itens <small>Cole do WhatsApp ou escreva um por linha${ed ? '. O que já foi pego aparece com ✓.' : ''}</small><textarea class="input lista" id="lTexto" spellcheck="false" placeholder="${esc(EXEMPLO)}">${esc(r.texto)}</textarea></label>
+  <div class="prev" id="lPrev" aria-live="polite">${previa()}</div>
+  <label class="field">Nome <small>${ed ? '' : 'se a lista começar com “Lista…”, eu uso esse nome'}</small><input class="input" id="lNome" maxlength="40" placeholder="Ex.: Mercado da semana" value="${esc(r.nome)}" autocomplete="off"></label>
+  <div class="field">Categoria<div class="pick">${catBtns}</div></div>
+  <div class="btns"><button type="submit" class="primary">${ed ? 'Salvar lista' : 'Criar lista'}</button>${ed ? `<button type="button" class="secondary danger" data-l="apagar">${lDel ? 'Toque de novo' : 'Apagar lista'}</button>` : ''}</div>`;
+}
+listSheet.addEventListener('input', e => {
+  if (!rl) return;
+  if (e.target.id === 'lNome') { rl.nome = e.target.value; rl.auto = !rl.nome.trim(); }
+  if (e.target.id === 'lTexto') {
+    rl.texto = e.target.value; $('#lPrev').innerHTML = previa();
+    if (rl.auto && !rl.id) { rl.nome = lerLista(rl.texto).titulo.slice(0, 40); $('#lNome').value = rl.nome; }
+  }
+});
+listSheet.addEventListener('click', e => {
+  if (e.target === listSheet) { fecharLista(); return; }
+  const b = e.target.closest('[data-l]'); if (!b || !rl) return;
+  const k = b.dataset.l;
+  if (k === 'fechar') { fecharLista(); return; }
+  if (k === 'cat') { rl.cat = b.dataset.v; desenharLista(); return; }
+  if (k === 'apagar') {
+    if (!lDel) { lDel = true; b.textContent = 'Toque de novo'; return; }
+    const idx = listas.findIndex(x => x.id === rl.id); fecharLista(); if (idx < 0) return;
+    const [velha] = listas.splice(idx, 1); vista = null; addSec = null; salvarListas(); irPara('lista');
+    toast(`${velha.nome} apagada.`, () => { listas.splice(Math.min(idx, listas.length), 0, velha); salvarListas(); render(); });
+  }
+});
+$('#listPanel').addEventListener('submit', e => {
+  e.preventDefault(); if (!rl) return;
+  const p = lerLista(rl.texto);
+  const nome = (rl.nome.trim() || p.titulo || `Lista de ${fmt(today())}`).slice(0, 40);
+  const itens = p.itens.map(i => ({ id: newId('x'), nome: i.nome.slice(0, 80), qtd: i.qtd.slice(0, 20), sec: i.sec.slice(0, 40), ok: !!i.ok }));
+  const agora = Date.now();
+  if (rl.id) {
+    const l = listas.find(x => x.id === rl.id); if (!l) { fecharLista(); return; }
+    const antes = clone(l);
+    Object.assign(l, { nome, cat: rl.cat, itens, mexido: agora });
+    fecharLista(); addSec = null; salvarListas(); render();
+    toast('Lista salva.', () => { Object.assign(l, antes); salvarListas(); render(); });
+  } else {
+    const l = { id: newId('l'), nome, cat: rl.cat, criado: agora, mexido: agora, itens };
+    listas.push(l); fecharLista(); salvarListas(); vista = l.id; addSec = null; ocultarOk = false; irPara('lista');
+    const ns = secoes(itens).filter(g => g.nome).length;
+    toast(itens.length ? `${nome}: ${nItens(itens.length)}${ns ? ' em ' + nSecoes(ns) : ''}.` : `${nome} criada. Agora é só pôr os itens.`);
+  }
+});
 catSheet.addEventListener('input', e => { if (rcat && e.target.id === 'cNome') rcat.nome = e.target.value; });
 catSheet.addEventListener('click', e => {
   if (e.target === catSheet) { fecharCat(); return; }
@@ -490,6 +669,7 @@ catSheet.addEventListener('click', e => {
     if (!catDel) { catDel = true; b.textContent = 'Toque de novo'; return; }
     const id = rcat.id, nome = rcat.nome; cats = cats.filter(c => c.id !== id);
     for (const [k, it] of items) if (it.cat === id) items.set(k, { ...it, cat: 'outros' });
+    if (listas.some(l => l.cat === id)) { listas.forEach(l => { if (l.cat === id) l.cat = 'outros'; }); salvarListas(); }
     if (filtro === id) filtro = 'todas';
     fecharCat(); salvarCats(); depois(); toast(`Categoria ${nome} apagada.`); return;
   }
@@ -569,7 +749,7 @@ function fmtProx(n) {
 
 /* ---------- ciclo do app ---------- */
 let lastDay = today();
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { fecharItem(); fecharCat(); txtSheet.hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { fecharItem(); fecharCat(); fecharLista(); txtSheet.hidden = true; } });
 (async () => {
   await carregar(); ready = true; render();
   if (!NATIVE) return;
@@ -583,7 +763,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { fecharItem
   await agendar(); render();
   try {
     App.addListener('backButton', () => {
-      if (!catSheet.hidden) fecharCat(); else if (!sheet.hidden) fecharItem(); else if (!txtSheet.hidden) txtSheet.hidden = true;
+      if (!catSheet.hidden) fecharCat(); else if (!sheet.hidden) fecharItem(); else if (!listSheet.hidden) fecharLista(); else if (!txtSheet.hidden) txtSheet.hidden = true;
+      else if (tab === 'lista' && vista) { vista = null; addSec = null; irPara('lista'); }
       else if (tab !== 'hoje') irPara('hoje'); else App.minimizeApp();
     });
     App.addListener('appStateChange', async ({ isActive }) => {

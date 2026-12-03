@@ -10,7 +10,7 @@
    IDEA: the fridge list that counts the days, now split by category.
    PICTURE: the live list itself, under a cobalt band with today's headline.
    COLOUR and TYPE: light grey ground, white cards, cobalt band, sun accent, one colour per category; Baloo 2 + Nunito Sans (bundled).
-   LAYOUT: one view per tab (Hoje, Categorias, Lista, Ajustes), bottom tab bar, sheets for editing. */
+   LAYOUT: one view per tab (Hoje, Categorias, Listas, Ajustes), bottom tab bar, sheets for editing. */
 @font-face{font-family:"Baloo 2";font-weight:700;font-display:swap;src:url(fonts/baloo-2-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:"Baloo 2";font-weight:800;font-display:swap;src:url(fonts/baloo-2-latin-800-normal.woff2) format("woff2")}
 @font-face{font-family:"Nunito Sans";font-weight:400;font-display:swap;src:url(fonts/nunito-sans-latin-400-normal.woff2) format("woff2")}
@@ -104,6 +104,33 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 .primary{height:52px;border-radius:14px;border:0;background:#1446a0;color:#fff;font:800 16px "Nunito Sans",sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 18px}
 .secondary{height:52px;padding:0 16px;border-radius:14px;border:1.5px solid var(--field);background:var(--card);color:var(--blue);font:800 15px "Nunito Sans",sans-serif;cursor:pointer;white-space:nowrap}
 .secondary.ok{background:var(--okBg);color:var(--ok);border-color:transparent}
+.secondary:disabled{opacity:.45;cursor:default}
+/* listas de compras (checklists) */
+.back{height:40px;border:0;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;gap:2px;padding:0 14px 0 6px;font:800 15px "Nunito Sans",sans-serif;cursor:pointer}
+.prog{height:10px;border-radius:99px;background:rgba(255,255,255,.2);margin-top:12px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--sun);border-radius:inherit;transition:width .25s}
+.lcard{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:0;border-radius:16px;padding:12px;text-align:left;cursor:pointer;color:var(--ink);box-shadow:0 1px 2px rgba(20,32,46,.06)}
+.lcard>.svg{color:var(--mute)}
+.lbar{display:block;height:6px;border-radius:99px;background:var(--soft);margin-top:8px;overflow:hidden}
+.lbar i{display:block;height:100%;background:var(--c);border-radius:inherit}
+.newlist{width:100%;margin-top:10px;min-height:56px;border:2px dashed var(--field);border-radius:16px;background:transparent;color:var(--blue);font:800 16px "Nunito Sans",sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.lgroup>.lrow:first-child{border-top:0}
+.lgroup.feito h2{color:var(--mute)}
+.lrow .q{font-size:13px;font-weight:800;background:var(--soft);color:var(--ink);padding:4px 10px;border-radius:999px;white-space:nowrap}
+.lrow[aria-pressed=true] .q{opacity:.55}
+.addl{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:0;border-top:1px solid var(--line);background:none;color:var(--blue);font:800 14px "Nunito Sans",sans-serif;cursor:pointer;padding:0 2px;text-align:left}
+.addrow{display:flex;gap:8px;align-items:center;padding:8px 0 10px;border-top:1px solid var(--line)}
+.addrow .input{height:44px;flex:1}
+.addrow .small{height:44px;min-width:56px}
+.lok{display:flex;align-items:center;gap:6px;margin:0;padding:10px 2px;color:var(--ok);font-weight:800;font-size:14px}
+textarea.lista{min-height:200px;font:600 15px/1.45 "Nunito Sans",sans-serif;resize:vertical}
+.prev{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;max-height:240px;overflow:auto}
+.prev b{display:block;margin-bottom:4px}
+.prev p{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:baseline}
+.prev .pv0{margin:0;color:var(--mute);display:block}
+.prev .pvs{width:100%;font-weight:800;color:var(--blue)}
+.pvi{background:var(--card);border-radius:8px;padding:2px 8px}
+.pvi em{font-style:normal;font-weight:800;color:var(--mute)}
 /* ajustes */
 .scard{background:var(--card);border-radius:18px;padding:14px 16px;box-shadow:0 1px 2px rgba(20,32,46,.06);margin-bottom:14px}
 .scard h2{font-weight:800;font-size:20px;margin-bottom:4px}
@@ -181,6 +208,7 @@ textarea.input{height:auto;min-height:120px;padding:10px 14px;font-weight:600}
 <nav class="tabs" id="tabs" aria-label="Navegação"></nav>
 <div class="sheet" id="sheet" hidden><form class="panel" id="sheetPanel" novalidate></form></div>
 <div class="sheet" id="catSheet" hidden><form class="panel" id="catPanel" novalidate></form></div>
+<div class="sheet" id="listSheet" hidden><form class="panel" id="listPanel" novalidate></form></div>
 <div class="sheet" id="txtSheet" hidden><div class="panel" id="txtPanel"></div></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Desfazer</button></div>
 <script src="app.js"></script>

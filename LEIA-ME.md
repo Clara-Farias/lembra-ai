@@ -39,6 +39,19 @@ Tudo fica guardado no próprio celular, e os avisos tocam mesmo sem internet.
 3. Toque em **Testar aviso**: em 5 segundos chega uma notificação de teste.
 4. Em cada item, diga **quando foi a última vez**. Em **Configurações**, escolha os horários e os dias dos avisos.
 
+## Listas de compras (checklist)
+Na aba **Listas**, toque em **Nova lista** e cole a lista do WhatsApp ou das notas. O app entende sozinho:
+- **Nome:** se a primeira linha começar com "Lista…" (ex.: `- Lista Vale`), vira o nome da lista.
+- **Seções:** linhas **sem traço** (Carnes, Temperos, Legumes e verduras…) viram seções. Linhas que terminam com `:` também.
+- **Itens:** cada linha com `-`, `•` ou número vira um item. A quantidade é separada do nome:
+  `1kg de filezinho` → Filezinho · 1 kg, `Batatas 8-7` → Batatas · 7 a 8, `2 creme de leite` → Creme de leite · 2.
+- Antes de criar, aparece uma prévia de como ele entendeu. Dá para corrigir o texto ali mesmo.
+
+No mercado, toque no item para marcar. **Adicionar em…** põe um item novo na seção. O lápis edita a lista inteira como texto
+(o que já foi pego aparece com ✓). **Enviar lista** manda no WhatsApp; **Desmarcar tudo** deixa a lista pronta para a próxima compra.
+Cada lista tem uma categoria (Mercado, Farmácia…) e aparece também no **Hoje** quando você filtra por ela.
+A antiga lista automática dos lembretes continua lá, no cartão **Do que está acabando**. O backup agora inclui as listas.
+
 ## Dicas
 - **Avisos atrasando?** Em alguns celulares (Samsung, Xiaomi, Motorola), vá em Configurações → Apps → Lembra Aí → Bateria e escolha **Sem restrições**.
 - **Trocar de celular:** em Configurações → Backup, toque em **Exportar backup** e guarde o texto (mande para você mesmo no WhatsApp, por exemplo). No celular novo, use **Importar backup**.
@@ -47,7 +60,8 @@ Tudo fica guardado no próprio celular, e os avisos tocam mesmo sem internet.
 
 ## O que tem aqui (para quem for mexer)
 - `www/index.html`: a tela (visual).
-- `src/main.js`: a lógica (itens, vencimentos, avisos, configurações). `npm run build` junta tudo em `www/app.js`.
+- `src/main.js`: a lógica (itens, vencimentos, avisos, configurações, listas). `npm run build` junta tudo em `www/app.js`.
+- `src/lista-texto.js`: o leitor que transforma o texto colado em seções, itens e quantidades (e o caminho de volta, para editar e enviar).
 - `recursos/android/res`: ícone, tela de abertura e ícone da notificação. `scripts/gerar_icones.py` gera esses arquivos de novo.
 - `scripts/personalizar.mjs`: aplica ícones e assinatura no projeto Android gerado.
 - `.github/workflows/gerar-apk.yml`: a receita que o GitHub usa para montar o APK.
